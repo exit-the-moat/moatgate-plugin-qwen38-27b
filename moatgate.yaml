@@ -1,4 +1,4 @@
-# Drawbridge plugin manifest (schema 1): runtime part (plan section 3) + distribution part (section 3b).
+# Moatgate plugin manifest (schema 1): runtime part (plan section 3) + distribution part (section 3b).
 schema: 1
 id: qwen38-27b
 version: 1.0.0
@@ -13,7 +13,7 @@ runtime:
   tt_metal: de59f8a          # 1.x = the image tree de59f8a; 2.x = the unified release (phase 1a)
   entry: [python, -u, -m, adapter.server]
   fake_entry: [python, -m, adapter.fake_runner]
-  close_marker: "ep2-teardown: mesh closed|clean close done|DRAWBRIDGE_CLOSED"
+  close_marker: "ep2-teardown: mesh closed|clean close done|MOATGATE_CLOSED"
   ready_marker: "READY"
   open_failure:
     - "Timed out while waiting for active ethernet core"
@@ -61,7 +61,7 @@ sampling: {temperature: [0, 0]}    # greedy only (df_server.py rejects temperatu
 fake: true
 requires:
   plugin_api: 1
-  drawbridge: ">=0.1, <0.5"
+  moatgate: ">=0.1, <0.5"
   runtime: image:de59f8a
   firmware: ">=19.15.0"
   tt_kmd: ">=2.11.0"

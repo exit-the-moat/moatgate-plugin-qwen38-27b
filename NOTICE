@@ -1,6 +1,6 @@
-Drawbridge plugin: Qwen 3.8 27B with DFlash2
+Moatgate plugin: Qwen 3.8 27B with DFlash2
 Copyright 2026 Exit the Moat
 
 This product includes software developed as part of the Exit the Moat project
 (https://github.com/exit-the-moat). Model weights are not part of this repository;
-they are downloaded by Drawbridge from Hugging Face under their own licences (MODEL_LICENCE.md).
+they are downloaded by Moatgate from Hugging Face under their own licences (MODEL_LICENCE.md).

@@ -4,8 +4,8 @@ import httpx
 def test_manifest_valid():
     from pathlib import Path
 
-    from drawbridge.plugins.manifest import load_manifest
-    m = load_manifest(Path(__file__).resolve().parents[2] / "drawbridge.yaml")
+    from moatgate.plugins.manifest import load_manifest
+    m = load_manifest(Path(__file__).resolve().parents[2] / "moatgate.yaml")
     assert m.id == "qwen38-27b" and m.greedy_only
 
 
