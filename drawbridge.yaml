@@ -1,0 +1,80 @@
+# Drawbridge plugin manifest (schema 1): runtime part (plan section 3) + distribution part (section 3b).
+schema: 1
+id: qwen38-27b
+version: 1.0.0
+display_name: "Qwen 3.8 27B (DFlash2)"
+summary: "Lossless speculative decoding (DFlash2) on 1 or 2 Tenstorrent p150a"
+modality: chat
+api: [POST /v1/chat/completions, POST /v1/messages]
+model_names: [qwen38]
+tool_parser: qwen3          # gateway-side parser; the runner must pass `tools` to the chat template (TODO, plan 5b)
+vision: false
+runtime:
+  tt_metal: de59f8a          # 1.x = the image tree de59f8a; 2.x = the unified release (phase 1a)
+  entry: [python, -u, -m, adapter.server]
+  fake_entry: [python, -m, adapter.fake_runner]
+  close_marker: "ep2-teardown: mesh closed|clean close done|DRAWBRIDGE_CLOSED"
+  ready_marker: "READY"
+  open_failure:
+    - "Timed out while waiting for active ethernet core"
+  phases:
+    - {match: "building tensor cache|cache_build", phase: cache_build}
+    - {match: "(?i)warm", phase: warmup}
+topologies:
+  - name: 2card
+    cards: 2
+    links: required
+    mesh: [1, 2]
+    env: {QWEN38_BEST: 2card}
+    card_dram_gb: unmeasured       # phase 0 measures it
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 8
+    queue_depth: 16
+    context: 65536
+    load_min: {cold: 24, warm: 6}
+    load_min_source: "qwen38-27b-p150-dflash2 README (2 cards, --write-bps on SATA)"
+    reset_after_stop: unclean
+  - name: 1card
+    cards: 1
+    env: {QWEN38_BEST: 1card, QWEN36_TP1: "1"}
+    card_dram_gb: unmeasured
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 1
+    queue_depth: 4
+    context: 40960
+    load_min: {cold: 17, warm: 4}
+    load_min_source: "qwen38-27b-p150-dflash2 README (1 card)"
+    reset_after_stop: unclean
+    measured_on: [x16]
+models:
+  # TODO(phase 1a): pin exact HF revisions (commit sha) before the first release.
+  - {repo: Qwen/Qwen3.8-27B, revision: main, local_name: qwen38-bf16, size_gb: 54, licence: Apache-2.0}
+  - {repo: z-lab/Qwen3.8-27B-DFlash2, revision: main, local_name: qwen38-dflash2, size_gb: 3.6,
+     licence: "see model card"}
+licence:
+  spdx: Apache-2.0
+  summary: "Qwen 3.8 27B is Apache-2.0. The DFlash2 drafter's licence is on its model card."
+  restrictions: []
+sampling: {temperature: [0, 0]}    # greedy only (df_server.py rejects temperature != 0)
+fake: true
+requires:
+  plugin_api: 1
+  drawbridge: ">=0.1, <0.5"
+  runtime: image:de59f8a
+  firmware: ">=19.15.0"
+  tt_kmd: ">=2.11.0"
+  arch: blackhole
+  boards: [p150a]
+build:
+  kind: none                        # the DFlash2 overlay is Python on PYTHONPATH; no compile step
+  steps: []
+permissions:
+  network_at_runtime: false
+  host_ram_gb: unmeasured
+  writes: [cache]
+cache_gb: {2card: 23, 1card: 23}    # dflash2 README: about 23 GB per setup
+facts:
+  - {fact: "459.1 tok/s total at 4 chats on 2 cards", source: "dflash2 README, 12 Nov 2026"}
+  - {fact: "75.8 tok/s for one chat on 1 card", source: "Episode 2 table"}
