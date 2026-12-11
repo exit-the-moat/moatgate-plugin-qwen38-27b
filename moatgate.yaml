@@ -1,9 +1,9 @@
 # Moatgate plugin manifest (schema 1): runtime part (plan section 3) + distribution part (section 3b).
 schema: 1
 id: qwen38-27b
-version: 1.0.0
+version: 1.1.0
 display_name: "Qwen 3.8 27B (DFlash2)"
-summary: "Lossless speculative decoding (DFlash2) on 1 or 2 Tenstorrent p150a"
+summary: "Lossless speculative decoding (DFlash2) on 1, 2 or 4 Tenstorrent p150a"
 modality: chat
 api: [POST /v1/chat/completions, POST /v1/messages]
 model_names: [qwen38]
@@ -21,6 +21,18 @@ runtime:
     - {match: "building tensor cache|cache_build", phase: cache_build}
     - {match: "(?i)warm", phase: warmup}
 topologies:
+  - name: 4card
+    cards: 4
+    links: required
+    mesh: [1, 4]
+    env: {QWEN38_BEST: 4card, DF_SPEC_ROWS: "64", DF_GDN_WY: "1"}
+    card_dram_gb: unmeasured
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 8
+    queue_depth: 32
+    context: 262144
+    reset_after_stop: unclean
   - name: 2card
     cards: 2
     links: required
@@ -74,7 +86,9 @@ permissions:
   network_at_runtime: false
   host_ram_gb: unmeasured
   writes: [cache]
-cache_gb: {2card: 23, 1card: 23}    # dflash2 README: about 23 GB per setup
+cache_gb: {4card: unmeasured, 2card: 23, 1card: 23}    # dflash2 README: about 23 GB per 1/2-card setup
 facts:
+  - {fact: "246.2 tok/s single stream, 995.7 tok/s total at 8 streams on 4 cards", source: "qwen38-27b-p150x4 README, 27 Nov 2026"}
+  - {fact: "7,384 tok/s 8k prefill, 262,144 context x 8 streams on 4 cards", source: "qwen38-27b-p150x4 README, 27 Nov 2026"}
   - {fact: "459.1 tok/s total at 4 chats on 2 cards", source: "dflash2 README, 12 Nov 2026"}
   - {fact: "75.8 tok/s for one chat on 1 card", source: "Episode 2 table"}

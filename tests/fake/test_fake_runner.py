@@ -7,6 +7,7 @@ def test_manifest_valid():
     from moatgate.plugins.manifest import load_manifest
     m = load_manifest(Path(__file__).resolve().parents[2] / "moatgate.yaml")
     assert m.id == "qwen38-27b" and m.greedy_only
+    assert {t.name for t in m.topologies} == {"1card", "2card", "4card"}
 
 
 def test_chat_greedy_and_stream(runner):

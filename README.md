@@ -9,6 +9,7 @@ around `df_server.py` is a TODO for the tt-metal port (Moatgate roadmap phase 1a
 
 | Topology | Cards | Concurrent chats | Context | Load (cold / warm) |
 |---|---|---|---|---|
+| `4card` | 4 linked | 8 | 262,144 per stream | unmeasured |
 | `2card` | 2 linked | 8 | 65,536 per stream | 24 / 6 min (dflash2 README) |
 | `1card` | 1 | 1 | 40,960 | 17 / 4 min (dflash2 README) |
 

@@ -31,7 +31,8 @@ def main() -> None:
     build_chat(r, names)
     topo = os.environ.get("MOATGATE_TOPOLOGY", "1card")
     r.on_close(lambda: r.log(f"closing mesh ({topo})"))
-    r.run(lambda rr: fake_load(rr, open_s=1.0, load_s=3.0 if topo == "2card" else 2.0, warm_s=1.5, cache_s=4.0))
+    load_s = 3.5 if topo == "4card" else (3.0 if topo == "2card" else 2.0)
+    r.run(lambda rr: fake_load(rr, open_s=1.0, load_s=load_s, warm_s=1.5, cache_s=4.0))
 
 
 if __name__ == "__main__":
