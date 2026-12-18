@@ -1,7 +1,7 @@
 # Moatgate plugin manifest (schema 1): runtime part (plan section 3) + distribution part (section 3b).
 schema: 1
 id: qwen38-27b
-version: 1.2.0
+version: 1.2.1
 display_name: "Qwen 3.8 27B (DFlash2)"
 summary: "Lossless speculative decoding (DFlash2) on 1, 2 or 4 Tenstorrent p150a"
 modality: chat
@@ -17,6 +17,8 @@ runtime:
   ready_marker: "READY"
   open_failure:
     - "Timed out while waiting for active ethernet core"
+    - "wait_for_fabric_router_sync"
+    - "(?i)fabric\\s+router\\s+sync"
   phases:
     - {match: "building tensor cache|cache_build", phase: cache_build}
     - {match: "(?i)warm", phase: warmup}
