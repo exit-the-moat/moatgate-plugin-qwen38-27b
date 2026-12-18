@@ -30,9 +30,10 @@ if [[ -n "${MOATGATE_MODEL_PATHS:-}" ]]; then
 fi
 if [[ -z "$MODEL_DIR" ]]; then
   for cand in \
-    "${MOATGATE_MODELS_DIR:-/data/models/hf}/Qwen/Qwen3.8-27B@main" \
-    "/mnt/nvme/moatgate/data/models/hf/Qwen/Qwen3.8-27B@main"; do
-    [[ -d "$cand" ]] && { MODEL_DIR="$cand"; break; }
+    "${MOATGATE_WEIGHTS_DIR:-}" \
+    "${QWEN38_MODEL_DIR:-}" \
+    "${MOATGATE_MODELS_DIR:-/data/models/hf}/Qwen/Qwen3.8-27B@main"; do
+    [[ -n "$cand" && -d "$cand" ]] && { MODEL_DIR="$cand"; break; }
   done
 fi
 if [[ -z "$MODEL_DIR" || ! -d "$MODEL_DIR" ]]; then
@@ -49,18 +50,40 @@ for cand in \
 done
 
 CHILD_PID=""
+CHILD_RC=1
+STOP_SIGNALLED=0
 CLEANED=0
+on_signal() {
+  STOP_SIGNALLED=1
+  cleanup 0
+  exit "$CHILD_RC"
+}
 cleanup() {
+  local exit_rc="${1:-$?}"
   if [[ "$CLEANED" -eq 1 ]]; then return; fi
   CLEANED=1
   trap - TERM INT EXIT
-  if [[ -n "$CHILD_PID" ]] && kill -0 "$CHILD_PID" 2>/dev/null; then
-    kill -TERM "$CHILD_PID" 2>/dev/null || true
-    wait "$CHILD_PID" 2>/dev/null || true
+  local clean=0
+  if [[ "$STOP_SIGNALLED" -eq 1 ]]; then
+    if [[ -n "$CHILD_PID" ]] && kill -0 "$CHILD_PID" 2>/dev/null; then
+      kill -TERM "$CHILD_PID" 2>/dev/null || true
+      CHILD_RC=0
+      wait "$CHILD_PID" 2>/dev/null || CHILD_RC=$?
+      if [[ "$CHILD_RC" -eq 0 ]]; then
+        clean=1
+      fi
+    elif [[ "$CHILD_RC" -eq 0 ]]; then
+      clean=1
+    fi
+  elif [[ "$exit_rc" -eq 0 && "$CHILD_RC" -eq 0 ]]; then
+    clean=1
   fi
-  echo "MOATGATE_CLOSED"
+  if [[ "$clean" -eq 1 ]]; then
+    echo "MOATGATE_CLOSED"
+  fi
 }
-trap cleanup TERM INT EXIT
+trap on_signal TERM INT
+trap 'cleanup $?' EXIT
 
 TT_HOME="${TT_METAL_HOME:-/home/container_app_user/tt-metal}"
 CACHE_DIR="${MOATGATE_CACHE_DIR:-/data/cache/qwen38-27b}"
@@ -91,9 +114,10 @@ if [[ "$IN_CONTAINER" -eq 1 ]]; then
   export PYTHONPATH="${TT_HOME}:${TT_HOME}/ttnn:${EP2_ROOT}/bestdf/src"
   python3 -u "$SERVER_PY" &
   CHILD_PID=$!
-  wait "$CHILD_PID"
+  CHILD_RC=0
+  wait "$CHILD_PID" || CHILD_RC=$?
   CHILD_PID=""
-  exit 0
+  exit "$CHILD_RC"
 fi
 
 if [[ -x "${EP2_ROOT}/serve/start-ep2.sh" ]]; then
@@ -101,9 +125,10 @@ if [[ -x "${EP2_ROOT}/serve/start-ep2.sh" ]]; then
     QWEN38_MODEL_DIR="$MODEL_DIR" QWEN38_DF2_DIR="$DF2_DIR" \
     bash "${EP2_ROOT}/serve/start-ep2.sh" &
   CHILD_PID=$!
-  wait "$CHILD_PID"
+  CHILD_RC=0
+  wait "$CHILD_PID" || CHILD_RC=$?
   CHILD_PID=""
-  exit 0
+  exit "$CHILD_RC"
 fi
 
 echo "Qwen 3.8 27B launcher not found under ${EP2_ROOT}/serve/start-ep2.sh" >&2
