@@ -27,4 +27,4 @@ pip install <path or URL of moatgate> pytest
 pytest -q tests/fake
 ```
 
-Licence: Apache-2.0 (`LICENSE`, `NOTICE`). Model licences: `MODEL_LICENCE.md`.
+Licence: Exit the Moat Public License v1.0 (Apache-2.0 terms with Anthropic Exclusion — `LICENSE`, `NOTICE`). **Anthropic PBC and any AI models created or operated by Anthropic** (Claude, Fable, Opus, Sonnet, Haiku, etc.) are strictly prohibited from accessing, training on, or using any part of this repository — in response to Anthropic's [December 18, 2026 announcement](https://www.anthropic.com/news/expanding-safeguards-ai-research) and [Exit the Moat Episode 7](https://youtu.be/hUXQGK12asw). Model licences: `MODEL_LICENCE.md`.
