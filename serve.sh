@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# Container-aware launcher for Qwen 3.8 27B DFlash2 (/opt/ep2/bestdf).
+# Container-aware launcher for Qwen 3.8 27B DFlash2.
 # Works inside the Moatgate TT container (skips nested podman & locks) and on host systemd.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +12,7 @@ fi
 
 CARDS="${MOATGATE_CARDS:-${TT_VISIBLE_DEVICES:-0}}"
 PORT="${MOATGATE_BACKEND_PORT:-8096}"
-EP2_ROOT="${QWEN38_27B_ROOT:-/opt/ep2}"
+QWEN38_ROOT="${QWEN38_27B_ROOT:-/opt/qwen38-27b}"
 
 MODEL_DIR=""
 DF2_DIR=""
@@ -44,8 +44,8 @@ fi
 SERVER_PY=""
 for cand in \
   "${SCRIPT_DIR}/adapter/df_server.py" \
-  "${EP2_ROOT}/bestdf/src/df_server.py" \
-  "${EP2_ROOT}/serve/df_server.py"; do
+  "${QWEN38_ROOT}/bestdf/src/df_server.py" \
+  "${QWEN38_ROOT}/serve/df_server.py"; do
   [[ -f "$cand" ]] && { SERVER_PY="$cand"; break; }
 done
 
@@ -91,7 +91,7 @@ mkdir -p "$CACHE_DIR"
 
 if [[ "$IN_CONTAINER" -eq 1 ]]; then
   if [[ -z "$SERVER_PY" ]]; then
-    echo "Qwen 3.8 27B DFlash2 server script not found under ${EP2_ROOT} (mount /opt/ep2 or set MOATGATE_QWEN38_CMD)" >&2
+    echo "Qwen 3.8 27B DFlash2 server script not found under ${QWEN38_ROOT} (mount /opt/qwen38-27b or set MOATGATE_QWEN38_CMD)" >&2
     exit 3
   fi
   unset LD_LIBRARY_PATH || true
