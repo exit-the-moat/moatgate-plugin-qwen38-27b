@@ -12,7 +12,7 @@ fi
 
 CARDS="${MOATGATE_CARDS:-${TT_VISIBLE_DEVICES:-0}}"
 PORT="${MOATGATE_BACKEND_PORT:-8096}"
-QWEN38_ROOT="${QWEN38_27B_ROOT:-/opt/qwen38-27b}"
+QWEN38_ROOT="${QWEN38_27B_ROOT:-${SCRIPT_DIR}/engine}"
 
 MODEL_DIR=""
 DF2_DIR=""
@@ -44,6 +44,7 @@ fi
 SERVER_PY=""
 for cand in \
   "${SCRIPT_DIR}/adapter/df_server.py" \
+  "${QWEN38_ROOT}/qwen36/ep2_dflash/df_server.py" \
   "${QWEN38_ROOT}/bestdf/src/df_server.py" \
   "${QWEN38_ROOT}/serve/df_server.py"; do
   [[ -f "$cand" ]] && { SERVER_PY="$cand"; break; }
@@ -91,7 +92,7 @@ mkdir -p "$CACHE_DIR"
 
 if [[ "$IN_CONTAINER" -eq 1 ]]; then
   if [[ -z "$SERVER_PY" ]]; then
-    echo "Qwen 3.8 27B DFlash2 server script not found under ${QWEN38_ROOT} (mount /opt/qwen38-27b or set MOATGATE_QWEN38_CMD)" >&2
+    echo "Qwen 3.8 27B DFlash2 server script not found under ${QWEN38_ROOT} (set QWEN38_27B_ROOT or MOATGATE_QWEN38_CMD)" >&2
     exit 3
   fi
   unset LD_LIBRARY_PATH || true
@@ -109,9 +110,12 @@ if [[ "$IN_CONTAINER" -eq 1 ]]; then
   export TT_METAL_LOGS_PATH="${CACHE_DIR}/logs"
   export QWEN38_MODEL_DIR="$MODEL_DIR"
   export QWEN38_DF2_DIR="$DF2_DIR"
+  export HF_MODEL="$MODEL_DIR"
+  [[ -n "$DF2_DIR" ]] && export DF_DRAFT="$DF2_DIR"
   export SERVE_HOST="127.0.0.1"
   export SERVE_PORT="$PORT"
-  export PYTHONPATH="${TT_HOME}:${TT_HOME}/ttnn:${EP2_ROOT}/bestdf/src"
+  export DF_PORT="$PORT"
+  export PYTHONPATH="${TT_HOME}:${TT_HOME}/ttnn:${QWEN38_ROOT}:${QWEN38_ROOT}/qwen36:${QWEN38_ROOT}/qwen36/ep2_dflash"
   python3 -u "$SERVER_PY" &
   CHILD_PID=$!
   CHILD_RC=0
@@ -120,16 +124,32 @@ if [[ "$IN_CONTAINER" -eq 1 ]]; then
   exit "$CHILD_RC"
 fi
 
-if [[ -x "${EP2_ROOT}/serve/start-ep2.sh" ]]; then
-  TT_VISIBLE_DEVICES="$CARDS" SERVE_HOST="127.0.0.1" SERVE_PORT="$PORT" \
-    QWEN38_MODEL_DIR="$MODEL_DIR" QWEN38_DF2_DIR="$DF2_DIR" \
-    bash "${EP2_ROOT}/serve/start-ep2.sh" &
-  CHILD_PID=$!
-  CHILD_RC=0
-  wait "$CHILD_PID" || CHILD_RC=$?
-  CHILD_PID=""
-  exit "$CHILD_RC"
+if [[ -z "$SERVER_PY" ]]; then
+  echo "Qwen 3.8 27B DFlash2 server script not found under ${QWEN38_ROOT} (set QWEN38_27B_ROOT or MOATGATE_QWEN38_CMD)" >&2
+  exit 3
 fi
 
-echo "Qwen 3.8 27B launcher not found under ${EP2_ROOT}/serve/start-ep2.sh" >&2
-exit 3
+IMG="ghcr.io/tenstorrent/tt-inference-server/vllm-tt-metal-src-release-ubuntu-22.04-amd64:0.20.0-de59f8a-03fa3af"
+Q_DIR="${TT_HOME}/models/demos/blackhole/qwen36"
+podman run --rm --name "moatgate-qwen38-${PORT}" --network=host \
+  --device /dev/tenstorrent --security-opt=label=disable --ipc=host \
+  -v /dev/hugepages-1G:/dev/hugepages-1G \
+  -v "${QWEN38_ROOT}/qwen36:${Q_DIR}:ro" \
+  -v "${MODEL_DIR}:/models/qwen38-bf16:ro" \
+  ${DF2_DIR:+-v "${DF2_DIR}:/models/qwen38-dflash2:ro"} \
+  -v "${CACHE_DIR}:/cache" \
+  -e "ARCH_NAME=blackhole" \
+  -e "TT_VISIBLE_DEVICES=${CARDS}" \
+  -e "HF_MODEL=/models/qwen38-bf16" \
+  -e "DF_DRAFT=/models/qwen38-dflash2" \
+  -e "DF_PORT=${PORT}" \
+  -e "SERVE_HOST=127.0.0.1" \
+  -e "SERVE_PORT=${PORT}" \
+  -e "TT_METAL_CACHE=/cache/jit" \
+  -w "${TT_HOME}" --entrypoint /bin/bash "$IMG" -c \
+  "source \"\$PYTHON_ENV_DIR/bin/activate\" && export PYTHONPATH=${TT_HOME}:\$PYTHONPATH && exec python3 -u ${Q_DIR}/ep2_dflash/df_server.py" &
+CHILD_PID=$!
+CHILD_RC=0
+wait "$CHILD_PID" || CHILD_RC=$?
+CHILD_PID=""
+exit "$CHILD_RC"

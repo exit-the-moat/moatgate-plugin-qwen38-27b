@@ -18,8 +18,7 @@ RAM and CPU threads are **unmeasured** until phase 0 and show as such in Moatgat
 
 ## Layout
 
-`moatgate.yaml` (manifest), `adapter/` (`server.py` real runner TODO, `fake_runner.py`), `overlay/` (DFlash2 Python
-overlay, TODO), `build/build.sh` (nothing to build), `tests/fake/` (CI without cards), `MODEL_LICENCE.md`.
+`moatgate.yaml` (manifest), `serve.sh` (container-aware launcher, defaults `QWEN38_27B_ROOT` to `engine/`), `engine/` (bundled `qwen36/` DFlash2 runtime + `patches/`), `adapter/` (`server.py`, `fake_runner.py`), `build/build.sh` (nothing to build), `tests/fake/` (CI without cards), `MODEL_LICENCE.md`.
 
 ## Test
 

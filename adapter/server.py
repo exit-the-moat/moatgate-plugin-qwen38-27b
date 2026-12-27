@@ -25,8 +25,8 @@ def main() -> None:
         cmd_env_var="MOATGATE_QWEN38_CMD",
         script_candidates=[
             PLUGIN_DIR / "serve.sh",
+            PLUGIN_DIR / "engine" / "qwen36" / "ep2_dflash" / "df_server.py",
             PLUGIN_DIR / "adapter" / "df_server.py",
-            Path("/opt/qwen38/serve.sh"),
         ],
         health_paths=("/health", "/v1/models"),
         routes=("/v1/chat/completions", "/v1/completions", "/tokenize"),
